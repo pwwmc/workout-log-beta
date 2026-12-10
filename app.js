@@ -1074,7 +1074,7 @@
     return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Pilot version</div><h1 class="h1">CoreFit</h1>' +
       '<div style="font-size:19px;font-weight:600;line-height:1.35">Strength training for lifters over 40 who are coming back and working around old injuries.</div></div>' +
       '<div class="card pad stack" style="gap:14px">' +
-      pt('Even on both sides', 'Track left and right strength and body measurements, so you see and close the gaps.') +
+      pt('Symmetry', 'Track left and right strength and body measurements, so you see and close the gaps.') +
       pt('Built around your joints', 'Tell it about a sore shoulder, knee or lower back. Your plan avoids exercises that load them heavily, offers easier swaps, and a pain rule tells you when to stop or swap.') +
       pt('No account. Your data stays on your phone.', 'Nothing is sent anywhere unless you choose to export it.') + '</div>' +
       '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">You’re a pilot tester</div>' +

@@ -1071,7 +1071,7 @@
   /* ---------- first-launch welcome (shown once, before the agreement; existing users who already agreed skip it) ---------- */
   function renderWelcome() {
     var pt = function (t, d) { return '<div class="stack" style="gap:2px"><div style="font-size:18px;font-weight:700">' + t + '</div><div class="small">' + d + '</div></div>'; };
-    return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Strength training app · pilot version</div><h1 class="h1">Welcome to the pilot</h1>' +
+    return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Pilot version</div><h1 class="h1">CoreFit</h1>' +
       '<div style="font-size:19px;font-weight:600;line-height:1.35">Strength training for lifters over 40 who are coming back and working around old injuries.</div></div>' +
       '<div class="card pad stack" style="gap:14px">' +
       pt('Symmetry', 'Track left and right strength and body measurements, so you see and close the gaps.') +

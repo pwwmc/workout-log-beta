@@ -1,14 +1,18 @@
-/* Workout Log: offline, on-device workout logger. Data lives in this browser's localStorage. */
+/* Workout Log Beta: tester version of Workout Log. Offline, on-device; data lives in this browser's localStorage.
+   Storage key and cache names differ from the original app, which shares the same github.io origin. */
 (function () {
   'use strict';
   var P = PROGRAM;
-  var KEY = 'workoutlog.v1';
-  var VERSION = '1.3.3';
+  var KEY = 'workoutlog.beta.v1';
+  var VERSION = '0.1.0-beta';
+  /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
+  var TERMS_VER = '2026-12-10';
   var ORDER = ['LA', 'UA', 'LB', 'UB'];
 
   /* ---------- storage ---------- */
   function fresh() {
-    return { v: 1, settings: { start: '2026-11-29', baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
+    return { v: 1, agree: null, settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -1029,7 +1033,7 @@
     h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">App</div>' +
       (UI.installEvt ? '<button class="btn" data-a="install">Install on home screen</button>' : '<div class="small">To install: Chrome menu (⋮), then Add to Home screen or Install app.</div>') +
       '<div class="small">Storage: ' + (UI.persisted ? 'protected from automatic clearing' : 'standard browser storage, so keep exporting') + '. ' + DB.sets.length + ' sets, ' + DB.sessions.length + ' sessions saved on this phone.</div>' +
-      '<div class="small">Version ' + VERSION + '</div>' +
+      '<div class="small">Version ' + VERSION + (DB.agree ? ' · Terms ' + DB.agree.ver + ' agreed ' + fmtDay(DB.agree.at.slice(0, 10)) : '') + '</div>' +
       '<button class="btn danger" data-a="reset">Erase all data on this phone</button></div>';
     return h + '</div>';
   }
@@ -1053,8 +1057,29 @@
     return h + '<button class="btn" data-a="sheet-close">Close</button></div></div>';
   }
 
+
+  /* ---------- first-launch agreement (clickwrap): stored with date and terms version, included in the backup ---------- */
+  function renderAgree() {
+    var ok = !!UI.agreeTick;
+    var h = '<div class="scroll" style="gap:16px"><div class="stack" style="gap:4px"><div class="kicker">Workout Log Beta</div><h1 class="h1">Before you start</h1></div>';
+    h += '<div class="card pad stack" style="gap:10px">' +
+      '<div class="small"><b>This is a test version.</b> It is shared with a small group of testers to find problems before a wider release. Features may change, and you should export your data regularly.</div>' +
+      '<div class="small"><b>Not medical advice.</b> This app gives general fitness guidance only. It does not diagnose, treat or replace advice from a doctor, physical therapist or other qualified professional.</div>' +
+      '<div class="small"><b>Check with a doctor first.</b> Talk to your doctor before starting any exercise program, especially if you have a heart condition, high blood pressure, chest pain, dizziness, a bone or joint problem, are pregnant, or take medication. Stop exercising and get medical help if you feel chest pain, faintness or severe pain.</div>' +
+      '<div class="small"><b>Your risk.</b> Exercise carries a risk of injury. You choose the weights and effort you use and take part at your own risk.</div>' +
+      '<div class="small"><b>Your data.</b> Everything you enter stays on this phone. Nothing is sent anywhere unless you choose to export or share it.</div>' +
+      '<div class="small">You must be 18 or older to use this app.</div></div>';
+    h += '<button class="btn" style="text-align:left;justify-content:flex-start;gap:12px;display:flex;align-items:center" data-a="agree-tick" aria-pressed="' + ok + '">' +
+      '<span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:6px;border:2px solid var(--blue);display:inline-flex;align-items:center;justify-content:center;background:' + (ok ? 'var(--blue)' : 'transparent') + ';color:#fff;font-weight:700">' + (ok ? '✓' : '') + '</span>' +
+      '<span>I am 18 or older, I have read the above, and I agree to use this app at my own risk and to check with my doctor before starting.</span></button>';
+    h += '<button class="btn primary" data-a="agree-ok"' + (ok ? '' : ' disabled') + '>Continue</button>';
+    h += '<div class="small" style="text-align:center">Terms version ' + TERMS_VER + '</div>';
+    return h + '</div>';
+  }
+
   function renderMain() {
     var body;
+    if (!DB.agree || DB.agree.ver !== TERMS_VER) return renderAgree();
     if (UI.screen === 'ex' && DB.active) return renderEx();
     if (UI.screen === 'finish') return renderFinish();
     if (UI.screen === 'settings') return renderSettings();
@@ -1201,6 +1226,8 @@
     if (blank(obj[k]) && obj._hint && !blank(obj._hint[k])) { obj[k] = obj._hint[k]; return; } /* first tap on a blank field fills the hint */
     var v = Math.round(((+obj[k] || 0) + d * st) * 100) / 100; if (min != null) v = Math.max(min, v); if (max != null) v = Math.min(max, v); obj[k] = v; }
   var ACT = {
+    'agree-tick': function () { UI.agreeTick = !UI.agreeTick; },
+    'agree-ok': function () { if (!UI.agreeTick) return true; DB.agree = { ver: TERMS_VER, at: new Date().toISOString() }; UI.agreeTick = false; save(); },
     tab: function (v) { UI.tab = v; UI.screen = null; if (v === 'check') { UI.check = null; UI.checkDate = null; } if (v === 'body') { UI.body = null; UI.bodyDate = null; } },
     'prog-view': function (v) { UI.progView = v; if (v === 'cal' && !UI.calDay) { UI.calDay = today(); UI.calMonth = today().slice(0, 7); } },
     'cal-mo': function (v) {

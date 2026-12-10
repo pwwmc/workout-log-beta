@@ -5,6 +5,7 @@ Tester version of Workout Log: an offline web app for logging a 12-week strength
 - Installs to the home screen from Chrome and works with no signal.
 - All data stays in the phone's browser storage. Nothing is sent anywhere unless the user exports it.
 - First launch shows a not-medical-advice notice and an agreement; the agreement date and terms version are saved and included in the backup.
+- After the agreement, a setup Q&A asks age, pregnancy, the 7 PAR-Q+ page-1 health questions (any YES needs professional clearance), goal, experience, equipment, days, session length, joints to protect, body weight and start date. Answers are saved on the phone as `DB.profile` and can be changed in Settings. Under-18 and pregnancy are hard stops. Health answers must never go into the tester summary export.
 - Uses its own storage key (`workoutlog.beta.v1`) and cache prefix (`workout-log-beta-`), because GitHub Pages serves it from the same origin as the original app.
 
 ## Files

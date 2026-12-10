@@ -5,14 +5,14 @@
   /* The plan is stored with the user's data (DB.plan); P is built from it by engine.js. New users start with SAMPLE_PLAN. */
   var P;
   var KEY = 'workoutlog.beta.v1';
-  var VERSION = '0.2.0-beta';
+  var VERSION = '0.3.0-beta';
   /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
   var TERMS_VER = '2026-12-10';
 
   /* ---------- storage ---------- */
   function fresh() {
     var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
-    return { v: 1, agree: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    return { v: 1, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -1031,6 +1031,13 @@
       '<label class="label" for="sstart">Start date (a Sunday)</label><input id="sstart" class="field" type="date" data-f="s-start" value="' + esc(s.start) + '">' +
       '<div class="small">Now on week ' + Math.min(12, DB.pos.wk) + '. Sessions done this week: ' + (DB.pos.done.map(function (k) { return getSession(k).name; }).join(', ') || 'none') + '.</div>' +
       '<label class="label" for="shr">Baseline resting heart rate (blank = week-1 average)</label><input id="shr" class="field" type="text" inputmode="numeric" data-f="s-hr" value="' + esc(s.baseHR || '') + '"></div>';
+    if (DB.profile) {
+      var pf = DB.profile;
+      h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Your setup answers</div>' +
+        '<div class="small">' + esc(obLabel(OB_OPT.goal, pf.goal)) + ' · ' + esc(obLabel(OB_OPT.equip, pf.equip)) + ' · ' + pf.days + ' days a week · about ' + pf.len + ' min. Answered ' + fmtDay(pf.at.slice(0, 10)) + '.</div>' +
+        '<button class="btn" data-a="ob-retake">Change my answers</button>' +
+        '<div class="small">Answer again if your health, equipment or schedule changes.</div></div>';
+    }
     h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">During workouts</div>' +
       toggle('Keep the screen on while logging', s.keepAwake, 'keepAwake') + toggle('Beep when rest ends (the phone also vibrates)', s.sound, 'sound') + '</div>';
     h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">App</div>' +
@@ -1080,9 +1087,180 @@
     return h + '</div>';
   }
 
+  /* ---------- onboarding Q&A (Phase 3): health screen and plan questions, saved on the phone as DB.profile ----------
+     Health answers (PAR-Q+, pregnancy) stay on this phone and must never go into the tester summary export.
+     DB.ob holds the answers in progress, so closing the app mid-way resumes where the user left off. */
+  var OB_VER = 1;
+  var PARQ = [
+    { q: 'Has your doctor ever said that you have a heart condition OR high blood pressure?' },
+    { q: 'Do you feel pain in your chest at rest, during your daily activities of living, OR when you do physical activity?' },
+    { q: 'Do you lose balance because of dizziness OR have you lost consciousness in the last 12 months?', n: 'Please answer NO if your dizziness was associated with over-breathing (including during vigorous exercise).' },
+    { q: 'Have you ever been diagnosed with another chronic medical condition (other than heart disease or high blood pressure)?' },
+    { q: 'Are you currently taking prescribed medications for a chronic medical condition?' },
+    { q: 'Do you currently have (or have had within the past 12 months) a bone, joint, or soft tissue (muscle, ligament, or tendon) problem that could be made worse by becoming more physically active?', n: 'Please answer NO if you had a problem in the past, but it does not limit your current ability to be physically active.' },
+    { q: 'Has your doctor ever said that you should only do medically supervised physical activity?' }
+  ];
+  var OB_OPT = {
+    age: [['u18', 'Under 18'], ['18-29', '18 to 29'], ['30-39', '30 to 39'], ['40-49', '40 to 49'], ['50-59', '50 to 59'], ['60+', '60 or older']],
+    goal: [['strength', 'Get stronger', 'Heavier lifts, fewer reps, longer rests.'], ['muscle', 'Build muscle', 'Moderate weights, more sets and reps.'], ['fatloss', 'Lose fat and keep muscle', 'Strength work plus more cardio.'], ['health', 'Stay fit and healthy', 'A balanced mix of strength and cardio.']],
+    exp: [['new', 'New to lifting', 'Little or no regular weight training.'], ['returning', 'Coming back after a break', 'Lifted before, but not for 6 months or more.'], ['current', 'Training now', 'Lifting regularly for the last 6 months or more.']],
+    equip: [['gym', 'Full gym', 'Machines, cables, barbells and dumbbells.'], ['db', 'Dumbbells at home', 'Dumbbells, a bench and a resistance band.'], ['bw', 'Bodyweight at home', 'A resistance band, a sturdy chair or step, and a towel.']],
+    days: [[3, '3 days'], [4, '4 days']],
+    len: [[45, 'About 45 minutes'], [60, 'About 60 minutes'], [75, 'About 75 minutes']],
+    inj: [['shoulder', 'Shoulder'], ['knee', 'Knee'], ['back', 'Lower back']]
+  };
+  var OB_STEPS = ['intro', 'age', 'preg', 'parq', 'clear', 'goal', 'exp', 'equip', 'days', 'len', 'inj', 'bw', 'start', 'review'];
+  function obLabel(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1]; return ''; }
+  function obNeedsClear(o) { return !!(o.parq && o.parq.some(function (x) { return x === true; })); }
+  function obSundays() { var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7); var t = iso(d0); return [t, addDays(t, 7), addDays(t, 14)]; }
+  function obStart() {
+    var o = DB.profile ? JSON.parse(JSON.stringify(DB.profile)) : { parq: [null, null, null, null, null, null, null], inj: [], unit: 'lb' };
+    o.step = DB.profile ? 1 : 0; o.retake = !!DB.profile; o.injDone = !!DB.profile; o.ret = false;
+    if (o.parq) o.parq = o.parq.map(function () { return null; }); /* the health screen is answered fresh every time */
+    o.clear = null; return o;
+  }
+  function obVisible(o, st) { return st !== 'clear' || obNeedsClear(o); }
+  function obMove(d) {
+    var o = DB.ob, i = o.step || 0;
+    do { i += d; } while (i > 0 && i < OB_STEPS.length - 1 && !obVisible(o, OB_STEPS[i]));
+    o.step = Math.max(0, Math.min(OB_STEPS.length - 1, i)); save();
+  }
+  function obOk(o, st) {
+    switch (st) {
+      case 'age': return !!o.age;
+      case 'preg': return o.preg === false;
+      case 'parq': return o.parq.every(function (x) { return x === true || x === false; });
+      case 'clear': return o.clear === true;
+      case 'goal': return !!o.goal;
+      case 'exp': return !!o.exp;
+      case 'equip': return !!o.equip;
+      case 'days': return !!o.days;
+      case 'len': return !!o.len;
+      case 'inj': return !!o.injDone;
+      case 'bw': return o.bw > 0;
+      case 'start': return !!o.start;
+      default: return true;
+    }
+  }
+  function obOption(act, v, on, title, sub) {
+    return '<button class="option' + (on ? ' on' : '') + '" data-a="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + on + '">' +
+      '<div>' + (on ? '✓ ' : '') + esc(title) + '</div>' + (sub ? '<div class="small" style="font-weight:500;margin-top:2px">' + esc(sub) + '</div>' : '') + '</button>';
+  }
+  function obYesNo(i, v) {
+    return '<div class="seg" role="group"><button class="' + (v === true ? 'on' : '') + '" data-a="ob-parq" data-v="' + i + ':y" aria-pressed="' + (v === true) + '">Yes</button>' +
+      '<button class="' + (v === false ? 'on' : '') + '" data-a="ob-parq" data-v="' + i + ':n" aria-pressed="' + (v === false) + '">No</button></div>';
+  }
+  function obStop(title, body) {
+    return '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">' + esc(title) + '</div><div class="small">' + body + '</div></div>' +
+      '<button class="btn" data-a="ob-back">Go back and change my answer</button>';
+  }
+  function renderOnboard() {
+    if (!DB.ob) { DB.ob = obStart(); save(); }
+    var o = DB.ob, st = OB_STEPS[o.step] || 'intro', h = '', title = '', next = 'Next';
+    var shown = OB_STEPS.filter(function (s) { return s !== 'intro' && s !== 'review' && obVisible(o, s); }), pos = shown.indexOf(st) + 1;
+    var top = '<div class="topbar">' + (o.step > 0 || o.retake ? '<button class="back" data-a="ob-back">' + IC.back + 'Back</button>' : '') + '<div class="grow"></div>' +
+      (pos > 0 ? '<div class="small" style="white-space:nowrap">Step ' + pos + ' of ' + shown.length + '</div>' : '') + '</div>';
+    if (st === 'intro') {
+      title = 'Set up your plan';
+      h = '<div class="small">17 quick questions, about 3 minutes. They cover your health, your goals, your equipment and your time, so your plan fits you.</div>' +
+        '<div class="note info">Your answers stay on this phone. Health answers are never included in anything you share or export for the test.</div>';
+      next = 'Start';
+    } else if (st === 'age') {
+      title = 'How old are you?';
+      h = OB_OPT.age.map(function (a) { return obOption('ob-set', 'age:' + a[0], o.age === a[0], a[1]); }).join('');
+      if (o.age === 'u18') { h += obStop('This app is for adults', 'This test version is only for people aged 18 and over. Please don’t use it to plan your training.'); next = null; }
+    } else if (st === 'preg') {
+      title = 'Are you pregnant?';
+      h = '<div class="small">Pregnancy changes which exercises are safe, and this test version can’t plan for it.</div>' +
+        obOption('ob-set', 'preg:n', o.preg === false, 'No') + obOption('ob-set', 'preg:y', o.preg === true, 'Yes, or I might be');
+      if (o.preg === true) { h += obStop('Please talk to your doctor or midwife', 'This test version can’t make a plan during pregnancy. Your doctor or midwife can tell you what exercise is right for you.'); next = null; }
+    } else if (st === 'parq') {
+      title = 'Health check';
+      h = '<div class="small">These are the 7 general health questions from the PAR-Q+. Please read each one and answer YES or NO honestly.</div>' +
+        PARQ.map(function (p, i) {
+          return '<div class="card pad stack" style="gap:8px"><div style="font-size:17px;font-weight:600">' + (i + 1) + '. ' + esc(p.q) + '</div>' +
+            (p.n ? '<div class="small">' + esc(p.n) + '</div>' : '') + obYesNo(i, o.parq[i]) + '</div>';
+        }).join('') +
+        '<div class="small">PAR-Q+ questions copyright © 2022 PAR-Q+ Collaboration. The full form is at eparmedx.com.</div>';
+    } else if (st === 'clear') {
+      title = 'Check with your doctor first';
+      h = '<div class="note warn">You answered YES to at least one health question.</div>' +
+        '<div class="small">Before you start, talk to your doctor or a qualified exercise professional and show them your answers. You can also complete the full PAR-Q+ (pages 2 to 4) at <a href="https://eparmedx.com" target="_blank" rel="noopener">eparmedx.com</a>.</div>' +
+        '<div class="small">Continue only once you have been cleared to exercise.</div>' +
+        obOption('ob-set', 'clear:y', o.clear === true, 'I have been cleared to exercise', 'By my doctor or a qualified exercise professional.') +
+        obOption('ob-set', 'clear:n', o.clear === false, 'Not yet');
+      if (o.clear === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="small">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor.</div></div>'; next = null; }
+    } else if (st === 'goal') {
+      title = 'What is your main goal?';
+      h = OB_OPT.goal.map(function (a) { return obOption('ob-set', 'goal:' + a[0], o.goal === a[0], a[1], a[2]); }).join('');
+    } else if (st === 'exp') {
+      title = 'How much lifting experience do you have?';
+      h = OB_OPT.exp.map(function (a) { return obOption('ob-set', 'exp:' + a[0], o.exp === a[0], a[1], a[2]); }).join('');
+    } else if (st === 'equip') {
+      title = 'Where will you train most of the time?';
+      h = OB_OPT.equip.map(function (a) { return obOption('ob-set', 'equip:' + a[0], o.equip === a[0], a[1], a[2]); }).join('') +
+        '<div class="small">If you train in more than one place, pick the one with less equipment. You can change this later in Settings.</div>';
+    } else if (st === 'days') {
+      title = 'How many days a week can you train?';
+      h = OB_OPT.days.map(function (a) { return obOption('ob-set', 'days:' + a[0], o.days === a[0], a[1]); }).join('') +
+        '<div class="small">Pick what you can keep up most weeks, not your best week.</div>';
+    } else if (st === 'len') {
+      title = 'How long can each workout be?';
+      h = OB_OPT.len.map(function (a) { return obOption('ob-set', 'len:' + a[0], o.len === a[0], a[1]); }).join('') +
+        '<div class="small">Includes warm-up. Cardio days are separate.</div>';
+    } else if (st === 'inj') {
+      title = 'Do any of these joints limit you now?';
+      h = '<div class="small">Pick all that apply. Your plan will avoid exercises that load them heavily and offer easier swaps. If something hurts during a set, the app’s pain rule tells you when to stop or swap.</div>' +
+        OB_OPT.inj.map(function (a) { return obOption('ob-inj', a[0], o.inj.indexOf(a[0]) >= 0, a[1]); }).join('') +
+        obOption('ob-inj', 'none', o.injDone && !o.inj.length, 'None of these') +
+        '<div class="small">Another injury or condition? Check with your doctor or physical therapist before you start.</div>';
+    } else if (st === 'bw') {
+      title = 'What do you weigh?';
+      h = '<div class="small">Used only to set your daily protein target. A rough number is fine.</div>' +
+        '<div class="seg"><button class="' + (o.unit === 'lb' ? 'on' : '') + '" data-a="ob-set" data-v="unit:lb">lb</button><button class="' + (o.unit === 'kg' ? 'on' : '') + '" data-a="ob-set" data-v="unit:kg">kg</button></div>' +
+        '<label class="label" for="obbw">Body weight (' + o.unit + ')</label><input id="obbw" class="field" type="text" inputmode="decimal" data-f="ob-bw" value="' + esc(o.bw || '') + '" placeholder="' + (o.unit === 'kg' ? 'e.g. 80' : 'e.g. 180') + '">' +
+        (o.bwErr ? '<div class="note warn">' + esc(o.bwErr) + '</div>' : '');
+    } else if (st === 'start') {
+      title = 'When do you want to start?';
+      h = '<div class="small">Each training week starts on a Sunday.</div>' +
+        obSundays().map(function (d, i) { return obOption('ob-set', 'start:' + d, o.start === d, fmtDay(d), i === 0 ? 'This coming Sunday' : (i === 1 ? 'The Sunday after' : 'In two weeks')); }).join('');
+    } else {
+      title = 'Check your answers';
+      var row = function (k, v, s) { return '<div class="row" style="justify-content:space-between;gap:12px"><div class="small">' + k + '</div><button class="btn link" data-a="ob-go" data-v="' + s + '">' + esc(v) + '</button></div>'; };
+      h = '<div class="card pad stack" style="gap:2px">' +
+        row('Age', obLabel(OB_OPT.age, o.age), 'age') +
+        row('Health check', obNeedsClear(o) ? 'Cleared by a professional' : 'All NO', 'parq') +
+        row('Goal', obLabel(OB_OPT.goal, o.goal), 'goal') +
+        row('Experience', obLabel(OB_OPT.exp, o.exp), 'exp') +
+        row('Where', obLabel(OB_OPT.equip, o.equip), 'equip') +
+        row('Days a week', String(o.days), 'days') +
+        row('Workout length', o.len + ' min', 'len') +
+        row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return obLabel(OB_OPT.inj, x); }).join(', ') : 'None', 'inj') +
+        row('Body weight', o.bw + ' ' + o.unit, 'bw') +
+        row('Start', fmtDay(o.start), 'start') + '</div>' +
+        '<div class="small">Tap an answer to change it.</div>' +
+        '<div class="note info">The plan builder is still being made. Until it’s ready, you’ll follow the 4-day sample plan, and your answers will be used to build your own plan when it arrives.</div>';
+      next = o.retake ? 'Save my answers' : 'Finish';
+    }
+    var body = '<div class="scroll" style="gap:12px"><div class="stack" style="gap:4px"><div class="kicker">' + (o.retake ? 'Update your answers' : 'Setup') + '</div><h1 class="h1">' + esc(title) + '</h1></div>' + h;
+    if (next) body += '<button class="btn primary" data-a="ob-next"' + (obOk(o, st) ? '' : ' disabled') + '>' + esc(next) + '</button>';
+    return top + body + '</div>';
+  }
+  function obFinish() {
+    var o = DB.ob, keep = ['age', 'preg', 'parq', 'clear', 'goal', 'exp', 'equip', 'days', 'len', 'inj', 'bw', 'unit', 'start'], p = { ver: OB_VER, at: new Date().toISOString() };
+    keep.forEach(function (k) { p[k] = o[k]; });
+    if (!obNeedsClear(o)) p.clear = null;
+    var startChanged = DB.settings.start !== o.start;
+    DB.profile = p; DB.ob = null;
+    if (startChanged && !DB.sessions.length) DB.settings.start = o.start;
+    else if (startChanged) toast('Start date not changed, because workouts are already logged. Change it in Settings if you need to.');
+    UI.screen = null; save();
+  }
+
   function renderMain() {
     var body;
     if (!DB.agree || DB.agree.ver !== TERMS_VER) return renderAgree();
+    if (!DB.profile || UI.screen === 'onboard') return renderOnboard();
     if (UI.screen === 'ex' && DB.active) return renderEx();
     if (UI.screen === 'finish') return renderFinish();
     if (UI.screen === 'settings') return renderSettings();
@@ -1230,6 +1408,36 @@
     var v = Math.round(((+obj[k] || 0) + d * st) * 100) / 100; if (min != null) v = Math.max(min, v); if (max != null) v = Math.min(max, v); obj[k] = v; }
   var ACT = {
     'agree-tick': function () { UI.agreeTick = !UI.agreeTick; },
+    'ob-next': function () {
+      var o = DB.ob, st = OB_STEPS[o.step]; if (!obOk(o, st)) return true;
+      if (st === 'review') return obFinish();
+      if (o.ret && !(st === 'parq' && obNeedsClear(o))) { o.ret = false; o.step = OB_STEPS.indexOf('review'); save(); return; }
+      obMove(1);
+    },
+    'ob-back': function () {
+      var o = DB.ob, st = OB_STEPS[o.step];
+      if (st === 'age' && o.age === 'u18') { o.age = null; save(); return; }
+      if (st === 'preg' && o.preg === true) { o.preg = null; save(); return; }
+      o.ret = false;
+      if (o.step <= (o.retake ? 1 : 0)) { if (o.retake) { DB.ob = null; UI.screen = 'settings'; save(); } return; }
+      obMove(-1);
+    },
+    'ob-go': function (v) { DB.ob.step = OB_STEPS.indexOf(v); DB.ob.ret = true; save(); },
+    'ob-set': function (v) {
+      var o = DB.ob, i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1);
+      if (k === 'preg' || k === 'clear') x = x === 'y';
+      else if (k === 'days' || k === 'len') x = +x;
+      if (k === 'unit' && x !== o.unit && o.bw > 0) o.bw = Math.round((x === 'kg' ? o.bw / 2.2046 : o.bw * 2.2046) * 10) / 10;
+      o[k] = x; save();
+    },
+    'ob-parq': function (v) { var a = v.split(':'), o = DB.ob; o.parq[+a[0]] = a[1] === 'y'; if (!obNeedsClear(o)) o.clear = null; save(); },
+    'ob-inj': function (v) {
+      var o = DB.ob;
+      if (v === 'none') { o.inj = []; o.injDone = true; }
+      else { var j = o.inj.indexOf(v); if (j >= 0) o.inj.splice(j, 1); else o.inj.push(v); o.injDone = true; }
+      save();
+    },
+    'ob-retake': function () { DB.ob = obStart(); UI.screen = 'onboard'; save(); },
     'agree-ok': function () { if (!UI.agreeTick) return true; DB.agree = { ver: TERMS_VER, at: new Date().toISOString() }; UI.agreeTick = false; save(); },
     tab: function (v) { UI.tab = v; UI.screen = null; if (v === 'check') { UI.check = null; UI.checkDate = null; } if (v === 'body') { UI.body = null; UI.bodyDate = null; } },
     'prog-view': function (v) { UI.progView = v; if (v === 'cal' && !UI.calDay) { UI.calDay = today(); UI.calMonth = today().slice(0, 7); } },
@@ -1411,6 +1619,7 @@
     if (f === 'fin-min') { UI.finMin = !v.trim() || isNaN(n) ? null : Math.max(1, Math.min(600, Math.round(n))); render(); return; }
     if (f === 'ds-min') { var sx = DB.sessions.filter(function (x) { return x.id === UI.detail; })[0]; if (sx && !isNaN(n) && n > 0) { sx.min = Math.round(n); sx.endedAt = sx.startedAt + sx.min * 60000; sx.minAdjusted = true; save(); toast('Workout time saved'); } render(); return; }
     if (f === 's-start') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { DB.settings.start = v; save(); } render(); return; }
+    if (f === 'ob-bw') { var ob = DB.ob; if (!v.trim()) { ob.bw = null; ob.bwErr = null; } else if (isNaN(n) || n <= 0) { ob.bw = null; ob.bwErr = 'Please enter a number, for example 180.'; } else { var lo = ob.unit === 'kg' ? 35 : 75, hi = ob.unit === 'kg' ? 250 : 550; if (n < lo || n > hi) { ob.bw = null; ob.bwErr = 'That looks unusual for ' + ob.unit + '. Check the number and the unit.'; } else { ob.bw = Math.round(n * 10) / 10; ob.bwErr = null; } } save(); render(); return; }
     if (f === 's-hr') { DB.settings.baseHR = isNaN(n) ? null : Math.round(n); save(); render(); return; }
   });
   root.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('.stepper input, .pairbox input')) setTimeout(function () { try { e.target.select(); } catch (x) { /* ignore */ } }, 0); });

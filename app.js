@@ -2,17 +2,17 @@
    Storage key and cache names differ from the original app, which shares the same github.io origin. */
 (function () {
   'use strict';
-  var P = PROGRAM;
+  /* The plan is stored with the user's data (DB.plan); P is built from it by engine.js. New users start with SAMPLE_PLAN. */
+  var P;
   var KEY = 'workoutlog.beta.v1';
-  var VERSION = '0.1.1-beta';
+  var VERSION = '0.2.0-beta';
   /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
   var TERMS_VER = '2026-12-10';
-  var ORDER = ['LA', 'UA', 'LB', 'UB'];
 
   /* ---------- storage ---------- */
   function fresh() {
     var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
-    return { v: 1, agree: null, settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    return { v: 1, agree: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -21,6 +21,7 @@
     if (!s.settings || typeof s.settings !== 'object') s.settings = f.settings;
     for (var k2 in f.settings) if (!(k2 in s.settings)) s.settings[k2] = f.settings[k2];
     if (!s.swaps || typeof s.swaps !== 'object') s.swaps = {};
+    if (!s.plan || !Array.isArray(s.plan.SESSIONS) || !s.plan.SESSIONS.length) s.plan = f.plan; /* e.g. a backup from the original app */
     return s;
   }
   function load() {
@@ -31,6 +32,7 @@
     return fresh();
   }
   var DB = load();
+  P = buildProgram(DB.plan);
   /* Keep logged sets pointing at the right exercise when a session's exercise list changes (e.g. v1.2.1 swap).
      Only the internal index (exi) is re-aimed, by the exercise's original name; logged values never change. */
   function remapExercises() {
@@ -168,7 +170,7 @@
   function nextKey() {
     var pk = DB.pickToday; if (pk && pk.date === today() && DB.pos.done.indexOf(pk.key) < 0) return pk.key;
     var ck = calendarKey(); if (ck && DB.pos.done.indexOf(ck) < 0) return ck;
-    for (var i = 0; i < ORDER.length; i++) if (DB.pos.done.indexOf(ORDER[i]) < 0) return ORDER[i]; return 'LA';
+    for (var i = 0; i < P.ORDER.length; i++) if (DB.pos.done.indexOf(P.ORDER[i]) < 0) return P.ORDER[i]; return P.ORDER[0];
   }
   function currentKey() { if (DB.active) return DB.active.key; return UI.pick || nextKey(); }
   function lastSession() { return DB.sessions.length ? DB.sessions[DB.sessions.length - 1] : null; }
@@ -1025,6 +1027,7 @@
       (UI.nutriMsg ? '<div class="note info">' + esc(UI.nutriMsg) + '</div>' : '') +
       '<div class="small">' + (lastN ? DB.nutrition.length + ' days stored, latest ' + fmtDay(lastN.date) + '.' : 'No nutrition data yet.') + '</div></div>';
     h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Program</div>' +
+      '<div class="small">Plan: ' + esc(P.META.name || 'Custom plan') + '</div>' +
       '<label class="label" for="sstart">Start date (a Sunday)</label><input id="sstart" class="field" type="date" data-f="s-start" value="' + esc(s.start) + '">' +
       '<div class="small">Now on week ' + Math.min(12, DB.pos.wk) + '. Sessions done this week: ' + (DB.pos.done.map(function (k) { return getSession(k).name; }).join(', ') || 'none') + '.</div>' +
       '<label class="label" for="shr">Baseline resting heart rate (blank = week-1 average)</label><input id="shr" class="field" type="text" inputmode="numeric" data-f="s-hr" value="' + esc(s.baseHR || '') + '"></div>';
@@ -1047,7 +1050,7 @@
     var h = '<div class="sheet" data-a="sheet-close"><div data-stop="1"><div style="font-size:20px;font-weight:700">Week ' + DB.pos.wk + ' sessions</div>' +
       '<div class="small">Pick any session for today. Do all four before the week moves on.</div>';
     if (DB.active) h += '<div class="note warn">' + esc(getSession(DB.active.key).name) + ' is in progress. Finish it first, or discard it below.</div>';
-    h += ORDER.map(function (k) {
+    h += P.ORDER.map(function (k) {
       var done = DB.pos.done.indexOf(k) >= 0, s = getSession(k);
       return '<button class="option' + (k === cur ? ' on' : '') + '" data-a="choose-pick" data-v="' + k + '"' + (DB.active && DB.active.key !== k ? ' disabled' : '') + '>' + esc(s.name) + ' · ' + esc(s.focus) + (done ? ' · done' : '') + '</button>';
     }).join('');
@@ -1214,7 +1217,7 @@
         var d = JSON.parse(rd.result);
         if (!d || d.v !== 1 || !Array.isArray(d.sets) || !Array.isArray(d.sessions)) throw new Error('bad');
         if (!confirm('Replace everything on this phone with this backup (' + d.sets.length + ' sets, ' + d.sessions.length + ' sessions)?')) return;
-        DB = normalize(d); remapExercises(); migrateSwaps();
+        DB = normalize(d); P = buildProgram(DB.plan); N = P.NUTRITION; remapExercises(); migrateSwaps();
         save(); UI.screen = null; UI.tab = 'today'; UI.check = UI.body = UI.cardio = null; toast('Backup restored');
       } catch (e) { toast('That file is not a backup from this app.'); }
     };
@@ -1312,7 +1315,7 @@
     install: function () { if (UI.installEvt) { UI.installEvt.prompt(); UI.installEvt = null; } },
     update: function () { if (UI.updateReady) UI.updateReady.postMessage('skipWaiting'); },
     toggle: function (v) { DB.settings[v] = !DB.settings[v]; save(); },
-    reset: function () { if (!confirm('Erase all workout data on this phone? Export first if you want a copy.')) return; if (!confirm('This cannot be undone. Erase everything?')) return; DB = fresh(); save(); UI.screen = null; UI.tab = 'today'; },
+    reset: function () { if (!confirm('Erase all workout data on this phone? Export first if you want a copy.')) return; if (!confirm('This cannot be undone. Erase everything?')) return; DB = fresh(); P = buildProgram(DB.plan); N = P.NUTRITION; save(); UI.screen = null; UI.tab = 'today'; },
     guide: function (v) { UI.guideOpen = UI.guideOpen === v ? '' : v; },
     'guide-go': function (v) { UI.guideOpen = v; UI.guideScroll = v; },
     'guide-top': function () { UI.guideScroll = 'toc'; },

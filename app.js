@@ -1123,7 +1123,7 @@
     equip: [['gym', 'Full gym', 'Machines, cables, barbells and dumbbells.'], ['db', 'Dumbbells at home', 'Dumbbells, a bench and a resistance band.'], ['bw', 'Bodyweight at home', 'A resistance band, a sturdy chair or step, and a towel.']],
     days: [[3, '3 days'], [4, '4 days']],
     len: [[45, 'About 45 minutes'], [60, 'About 60 minutes'], [75, 'About 75 minutes']],
-    inj: [['shoulder', 'Shoulder'], ['knee', 'Knee'], ['back', 'Lower back']]
+    inj: [['shoulder', 'Shoulder'], ['knee', 'Knee'], ['back', 'Lower back'], ['other', 'Other area (for example hip, elbow or neck)']]
   };
   var OB_STEPS = ['intro', 'age', 'preg', 'parq', 'clear', 'goal', 'exp', 'equip', 'days', 'len', 'inj', 'bw', 'start', 'review'];
   function obLabel(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1]; return ''; }
@@ -1229,7 +1229,13 @@
       h = '<div class="small">Pick all that apply. Your plan will avoid exercises that load them heavily and offer easier swaps. If something hurts during a set, the app’s pain rule tells you when to stop or swap.</div>' +
         OB_OPT.inj.map(function (a) { return obOption('ob-inj', a[0], o.inj.indexOf(a[0]) >= 0, a[1]); }).join('') +
         obOption('ob-inj', 'none', o.injDone && !o.inj.length, 'None of these') +
-        '<div class="small">Another injury or condition? Check with your doctor or physical therapist before you start.</div>';
+        (o.inj.indexOf('other') >= 0 ? '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">How “Other area” works</div>' +
+          '<div class="small">The app can’t tell which exercises affect that area, so it won’t swap anything for you automatically. Instead:</div>' +
+          '<div class="small">• Your plan starts with lighter weights and builds up more slowly.<br>' +
+          '• Every exercise has a Swap button with easier alternatives. If one bothers that area, swap it.<br>' +
+          '• Rate any pain during a set from 0 to 10. At 4 or more, the app stops adding weight to that exercise. Stop the exercise if pain gets worse.<br>' +
+          '• Check with your doctor or physical therapist before you start.</div></div>' :
+          '<div class="small">Another injury or condition? Choose Other area, and check with your doctor or physical therapist before you start.</div>');
     } else if (st === 'bw') {
       title = 'What do you weigh?';
       h = '<div class="small">Used only to set your daily protein target. A rough number is fine.</div>' +
@@ -1251,7 +1257,7 @@
         row('Where', obLabel(OB_OPT.equip, o.equip), 'equip') +
         row('Days a week', String(o.days), 'days') +
         row('Workout length', o.len + ' min', 'len') +
-        row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return obLabel(OB_OPT.inj, x); }).join(', ') : 'None', 'inj') +
+        row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return x === 'other' ? 'Other area' : obLabel(OB_OPT.inj, x); }).join(', ') : 'None', 'inj') +
         row('Body weight', o.bw + ' ' + o.unit, 'bw') +
         row('Start', fmtDay(o.start), 'start') + '</div>' +
         '<div class="small">Tap an answer to change it.</div>' +

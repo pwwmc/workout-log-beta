@@ -1,7 +1,7 @@
 {
-  "name": "Workout Log",
-  "short_name": "Workout Log",
-  "description": "Offline workout logger for a 12-week strength, symmetry and fat-loss program.",
+  "name": "Workout Log Beta",
+  "short_name": "WL Beta",
+  "description": "Tester version of an offline workout logger with a 12-week program.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

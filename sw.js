@@ -1,6 +1,8 @@
 /* Offline cache. Bump VERSION on every release so phones pick up the update. */
-const VERSION = 'v1.3.3';
-const CACHE = 'workout-log-' + VERSION;
+const VERSION = 'v0.1.0-beta';
+/* The original app is on the same github.io origin: only touch caches with this app's prefix. */
+const PREFIX = 'workout-log-beta-';
+const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'styles.css', 'program.js', 'app.js', 'manifest.webmanifest',
   'fonts/inter.woff2', 'fonts/spacegrotesk.woff2',
@@ -14,7 +16,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.indexOf(PREFIX) === 0 && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

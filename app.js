@@ -12,7 +12,7 @@
   /* ---------- storage ---------- */
   function fresh() {
     var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
-    return { v: 1, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    return { v: 1, welcome: null, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -1068,6 +1068,22 @@
   }
 
 
+  /* ---------- first-launch welcome (shown once, before the agreement; existing users who already agreed skip it) ---------- */
+  function renderWelcome() {
+    var pt = function (t, d) { return '<div class="stack" style="gap:2px"><div style="font-size:18px;font-weight:700">' + t + '</div><div class="small">' + d + '</div></div>'; };
+    return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Pilot version</div><h1 class="h1">CoreFit</h1>' +
+      '<div style="font-size:19px;font-weight:600;line-height:1.35">Strength training for lifters over 40 who are coming back and working around old injuries.</div></div>' +
+      '<div class="card pad stack" style="gap:14px">' +
+      pt('Even on both sides', 'Track left and right strength and body measurements, so you see and close the gaps.') +
+      pt('Built around your joints', 'Tell it about a sore shoulder, knee or lower back. Your plan avoids exercises that load them heavily, offers easier swaps, and a pain rule tells you when to stop or swap.') +
+      pt('No account. Your data stays on your phone.', 'Nothing is sent anywhere unless you choose to export it.') + '</div>' +
+      '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">You’re a pilot tester</div>' +
+      '<div class="small">Thank you for helping. For the next 4 to 6 weeks, please:</div>' +
+      '<div class="small">• Train with the app and log each session.<br>• Fill in a short weekly feedback form (about 2 minutes).<br>• Tell us about anything confusing, and any pain or discomfort.</div></div>' +
+      '<button class="btn primary" data-a="welcome-ok">Get started</button>' +
+      '<div class="small" style="text-align:center">Next: a short agreement, then about 3 minutes of setup questions.</div></div>';
+  }
+
   /* ---------- first-launch agreement (clickwrap): stored with date and terms version, included in the backup ---------- */
   function renderAgree() {
     var ok = !!UI.agreeTick;
@@ -1259,6 +1275,7 @@
 
   function renderMain() {
     var body;
+    if (!DB.welcome && !DB.agree) return renderWelcome();
     if (!DB.agree || DB.agree.ver !== TERMS_VER) return renderAgree();
     if (!DB.profile || UI.screen === 'onboard') return renderOnboard();
     if (UI.screen === 'ex' && DB.active) return renderEx();
@@ -1407,6 +1424,7 @@
     if (blank(obj[k]) && obj._hint && !blank(obj._hint[k])) { obj[k] = obj._hint[k]; return; } /* first tap on a blank field fills the hint */
     var v = Math.round(((+obj[k] || 0) + d * st) * 100) / 100; if (min != null) v = Math.max(min, v); if (max != null) v = Math.min(max, v); obj[k] = v; }
   var ACT = {
+    'welcome-ok': function () { DB.welcome = new Date().toISOString(); save(); },
     'agree-tick': function () { UI.agreeTick = !UI.agreeTick; },
     'ob-next': function () {
       var o = DB.ob, st = OB_STEPS[o.step]; if (!obOk(o, st)) return true;

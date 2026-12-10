@@ -12,7 +12,7 @@
   /* ---------- storage ---------- */
   function fresh() {
     var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
-    return { v: 1, welcome: null, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    return { v: 1, obStats: { starts: 0, finishes: 0, furthest: null }, welcome: null, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -1071,7 +1071,7 @@
   /* ---------- first-launch welcome (shown once, before the agreement; existing users who already agreed skip it) ---------- */
   function renderWelcome() {
     var pt = function (t, d) { return '<div class="stack" style="gap:2px"><div style="font-size:18px;font-weight:700">' + t + '</div><div class="small">' + d + '</div></div>'; };
-    return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Pilot version</div><h1 class="h1">CoreFit</h1>' +
+    return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Strength training app · pilot version</div><h1 class="h1">Welcome to the pilot</h1>' +
       '<div style="font-size:19px;font-weight:600;line-height:1.35">Strength training for lifters over 40 who are coming back and working around old injuries.</div></div>' +
       '<div class="card pad stack" style="gap:14px">' +
       pt('Symmetry', 'Track left and right strength and body measurements, so you see and close the gaps.') +
@@ -1125,21 +1125,27 @@
     len: [[45, 'About 45 minutes'], [60, 'About 60 minutes'], [75, 'About 75 minutes']],
     inj: [['shoulder', 'Shoulder'], ['knee', 'Knee'], ['back', 'Lower back'], ['other', 'Other area (for example hip, elbow or neck)']]
   };
-  var OB_STEPS = ['intro', 'age', 'preg', 'parq', 'clear', 'goal', 'exp', 'equip', 'days', 'len', 'inj', 'bw', 'start', 'review'];
+  var OB_STEPS = ['intro', 'age', 'preg', 'parq', 'clear', 'goal', 'exp', 'recent', 'equip', 'days', 'len', 'inj', 'injclear', 'bw', 'start', 'review'];
+  var OB_SEV = [['mild', 'Mild', 'Bothers me sometimes; I train around it.'], ['moderate', 'Moderate', 'Limits some exercises most weeks.'], ['recent', 'Recent injury', 'Injured in the last 6 months, or still in treatment.']];
   function obLabel(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1]; return ''; }
+  function obRecentInj(o) { return !!(o.inj && o.sev && o.inj.some(function (j) { return o.sev[j] === 'recent'; })); }
   function obNeedsClear(o) { return !!(o.parq && o.parq.some(function (x) { return x === true; })); }
   function obSundays() { var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7); var t = iso(d0); return [t, addDays(t, 7), addDays(t, 14)]; }
   function obStart() {
-    var o = DB.profile ? JSON.parse(JSON.stringify(DB.profile)) : { parq: [null, null, null, null, null, null, null], inj: [], unit: 'lb' };
+    var o = DB.profile ? JSON.parse(JSON.stringify(DB.profile)) : { parq: [null, null, null, null, null, null, null], inj: [], sev: {}, unit: 'lb' };
+    if (!o.sev) o.sev = {};
     o.step = DB.profile ? 1 : 0; o.retake = !!DB.profile; o.injDone = !!DB.profile; o.ret = false;
     if (o.parq) o.parq = o.parq.map(function () { return null; }); /* the health screen is answered fresh every time */
-    o.clear = null; return o;
+    o.clear = null; o.clearInj = null; return o;
   }
-  function obVisible(o, st) { return st !== 'clear' || obNeedsClear(o); }
+  function obVisible(o, st) { if (st === 'clear') return obNeedsClear(o); if (st === 'injclear') return obRecentInj(o); if (st === 'recent') return o.exp !== 'new'; return true; }
   function obMove(d) {
     var o = DB.ob, i = o.step || 0;
     do { i += d; } while (i > 0 && i < OB_STEPS.length - 1 && !obVisible(o, OB_STEPS[i]));
-    o.step = Math.max(0, Math.min(OB_STEPS.length - 1, i)); save();
+    o.step = Math.max(0, Math.min(OB_STEPS.length - 1, i));
+    /* setup funnel, counts only (no answers): how many setups started and finished, and the furthest step reached */
+    var S = DB.obStats; if (d > 0 && !o.retake) { if (o.step === 1 && !o.counted) { S.starts++; o.counted = true; } if (OB_STEPS.indexOf(S.furthest) < o.step) S.furthest = OB_STEPS[o.step]; }
+    save();
   }
   function obOk(o, st) {
     switch (st) {
@@ -1152,7 +1158,9 @@
       case 'equip': return !!o.equip;
       case 'days': return !!o.days;
       case 'len': return !!o.len;
-      case 'inj': return !!o.injDone;
+      case 'recent': return o.recent === true || o.recent === false;
+      case 'inj': return !!o.injDone && o.inj.every(function (j) { return !!o.sev[j]; });
+      case 'injclear': return o.clearInj === true;
       case 'bw': return o.bw > 0;
       case 'start': return !!o.start;
       default: return true;
@@ -1178,7 +1186,7 @@
       (pos > 0 ? '<div class="small" style="white-space:nowrap">Step ' + pos + ' of ' + shown.length + '</div>' : '') + '</div>';
     if (st === 'intro') {
       title = 'Set up your plan';
-      h = '<div class="small">17 quick questions, about 3 minutes. They cover your health, your goals, your equipment and your time, so your plan fits you.</div>' +
+      h = '<div class="small">About 18 quick questions, around 3 minutes. They cover your health, your goals, your equipment and your time, so your plan fits you.</div>' +
         '<div class="note info">Your answers stay on this phone. Health answers are never included in anything you share or export for the test.</div>';
       next = 'Start';
     } else if (st === 'age') {
@@ -1212,6 +1220,10 @@
     } else if (st === 'exp') {
       title = 'How much lifting experience do you have?';
       h = OB_OPT.exp.map(function (a) { return obOption('ob-set', 'exp:' + a[0], o.exp === a[0], a[1], a[2]); }).join('');
+    } else if (st === 'recent') {
+      title = 'Have you trained regularly in the last 3 months?';
+      h = '<div class="small">Regularly means strength training at least twice a week in most weeks. This sets your starting weights, so be honest: it’s easy to overestimate what you can lift after time off.</div>' +
+        obOption('ob-set', 'recent:y', o.recent === true, 'Yes') + obOption('ob-set', 'recent:n', o.recent === false, 'No');
     } else if (st === 'equip') {
       title = 'Where will you train most of the time?';
       h = OB_OPT.equip.map(function (a) { return obOption('ob-set', 'equip:' + a[0], o.equip === a[0], a[1], a[2]); }).join('') +
@@ -1227,7 +1239,12 @@
     } else if (st === 'inj') {
       title = 'Do any of these joints limit you now?';
       h = '<div class="small">Pick all that apply. Your plan will avoid exercises that load them heavily and offer easier swaps. If something hurts during a set, the app’s pain rule tells you when to stop or swap.</div>' +
-        OB_OPT.inj.map(function (a) { return obOption('ob-inj', a[0], o.inj.indexOf(a[0]) >= 0, a[1]); }).join('') +
+        OB_OPT.inj.map(function (a) {
+          var on = o.inj.indexOf(a[0]) >= 0, out = obOption('ob-inj', a[0], on, a[1]);
+          if (on) out += '<div class="card pad stack" style="gap:6px;margin-top:-4px"><div class="label">How bad is it?</div>' +
+            OB_SEV.map(function (v) { return obOption('ob-sev', a[0] + ':' + v[0], o.sev[a[0]] === v[0], v[1], v[2]); }).join('') + '</div>';
+          return out;
+        }).join('') +
         obOption('ob-inj', 'none', o.injDone && !o.inj.length, 'None of these') +
         (o.inj.indexOf('other') >= 0 ? '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">How “Other area” works</div>' +
           '<div class="small">The app can’t tell which exercises affect that area, so it won’t swap anything for you automatically. Instead:</div>' +
@@ -1236,6 +1253,14 @@
           '• Rate any pain during a set from 0 to 10. At 4 or more, the app stops adding weight to that exercise. Stop the exercise if pain gets worse.<br>' +
           '• Check with your doctor or physical therapist before you start.</div></div>' :
           '<div class="small">Another injury or condition? Choose Other area, and check with your doctor or physical therapist before you start.</div>');
+    } else if (st === 'injclear') {
+      title = 'Check with your doctor first';
+      h = '<div class="note warn">You told us about a recent injury.</div>' +
+        '<div class="small">Before you start, talk to your doctor or physical therapist about which exercises are safe for you right now.</div>' +
+        '<div class="small">Continue only once you have been cleared to exercise.</div>' +
+        obOption('ob-set', 'clearInj:y', o.clearInj === true, 'I have been cleared to exercise', 'By my doctor or physical therapist.') +
+        obOption('ob-set', 'clearInj:n', o.clearInj === false, 'Not yet');
+      if (o.clearInj === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="small">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor or physical therapist.</div></div>'; next = null; }
     } else if (st === 'bw') {
       title = 'What do you weigh?';
       h = '<div class="small">Used only to set your daily protein target. A rough number is fine.</div>' +
@@ -1254,10 +1279,11 @@
         row('Health check', obNeedsClear(o) ? 'Cleared by a professional' : 'All NO', 'parq') +
         row('Goal', obLabel(OB_OPT.goal, o.goal), 'goal') +
         row('Experience', obLabel(OB_OPT.exp, o.exp), 'exp') +
+        (o.exp !== 'new' ? row('Trained in last 3 months', o.recent ? 'Yes' : 'No', 'recent') : '') +
         row('Where', obLabel(OB_OPT.equip, o.equip), 'equip') +
         row('Days a week', String(o.days), 'days') +
         row('Workout length', o.len + ' min', 'len') +
-        row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return x === 'other' ? 'Other area' : obLabel(OB_OPT.inj, x); }).join(', ') : 'None', 'inj') +
+        row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return (x === 'other' ? 'Other area' : obLabel(OB_OPT.inj, x)) + ' (' + obLabel(OB_SEV, o.sev[x]).toLowerCase() + ')'; }).join(', ') : 'None', 'inj') +
         row('Body weight', o.bw + ' ' + o.unit, 'bw') +
         row('Start', fmtDay(o.start), 'start') + '</div>' +
         '<div class="small">Tap an answer to change it.</div>' +
@@ -1269,10 +1295,13 @@
     return top + body + '</div>';
   }
   function obFinish() {
-    var o = DB.ob, keep = ['age', 'preg', 'parq', 'clear', 'goal', 'exp', 'equip', 'days', 'len', 'inj', 'bw', 'unit', 'start'], p = { ver: OB_VER, at: new Date().toISOString() };
+    var o = DB.ob, keep = ['age', 'preg', 'parq', 'clear', 'goal', 'exp', 'recent', 'equip', 'days', 'len', 'inj', 'sev', 'clearInj', 'bw', 'unit', 'start'], p = { ver: OB_VER, at: new Date().toISOString() };
     keep.forEach(function (k) { p[k] = o[k]; });
     if (!obNeedsClear(o)) p.clear = null;
+    if (!obRecentInj(o)) p.clearInj = null;
+    if (o.exp === 'new') p.recent = false;
     var startChanged = DB.settings.start !== o.start;
+    if (!o.retake) DB.obStats.finishes++;
     DB.profile = p; DB.ob = null;
     if (startChanged && !DB.sessions.length) DB.settings.start = o.start;
     else if (startChanged) toast('Start date not changed, because workouts are already logged. Change it in Settings if you need to.');
@@ -1449,16 +1478,19 @@
     'ob-go': function (v) { DB.ob.step = OB_STEPS.indexOf(v); DB.ob.ret = true; save(); },
     'ob-set': function (v) {
       var o = DB.ob, i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1);
-      if (k === 'preg' || k === 'clear') x = x === 'y';
+      if (k === 'preg' || k === 'clear' || k === 'clearInj' || k === 'recent') x = x === 'y';
       else if (k === 'days' || k === 'len') x = +x;
       if (k === 'unit' && x !== o.unit && o.bw > 0) o.bw = Math.round((x === 'kg' ? o.bw / 2.2046 : o.bw * 2.2046) * 10) / 10;
       o[k] = x; save();
     },
+    'ob-sev': function (v) { var a = v.split(':'), o = DB.ob; o.sev[a[0]] = a[1]; if (!obRecentInj(o)) o.clearInj = null; save(); },
     'ob-parq': function (v) { var a = v.split(':'), o = DB.ob; o.parq[+a[0]] = a[1] === 'y'; if (!obNeedsClear(o)) o.clear = null; save(); },
     'ob-inj': function (v) {
       var o = DB.ob;
       if (v === 'none') { o.inj = []; o.injDone = true; }
-      else { var j = o.inj.indexOf(v); if (j >= 0) o.inj.splice(j, 1); else o.inj.push(v); o.injDone = true; }
+      else { var j = o.inj.indexOf(v); if (j >= 0) { o.inj.splice(j, 1); delete o.sev[v]; } else o.inj.push(v); o.injDone = true; }
+      if (v === 'none') o.sev = {};
+      if (!obRecentInj(o)) o.clearInj = null;
       save();
     },
     'ob-retake': function () { DB.ob = obStart(); UI.screen = 'onboard'; save(); },

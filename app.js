@@ -4,7 +4,7 @@
   'use strict';
   var P = PROGRAM;
   var KEY = 'workoutlog.beta.v1';
-  var VERSION = '0.1.0-beta';
+  var VERSION = '0.1.1-beta';
   /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
   var TERMS_VER = '2026-12-10';
   var ORDER = ['LA', 'UA', 'LB', 'UB'];

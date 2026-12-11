@@ -565,7 +565,7 @@
       (swappedEx ? '<div class="small">Swapped in for ' + esc(ex.n) + ' in ' + esc(sess.name) + ' only. Logged under its own name.</div>' : '') +
       (r.note ? '<div class="note info">' + esc(r.note) + '</div>' : '') +
       /* how-to and warm-up fold away; the choice is remembered across exercises and sessions */
-      '<div class="card"><button class="acc' + (DB.settings.howOpen ? ' open' : '') + '" data-a="how-toggle" aria-expanded="' + !!DB.settings.howOpen + '"><span class="t" style="font-size:18px">How to do it and warm-up</span>' + IC.down + '</button>' +
+      '<div class="card"><button class="acc' + (DB.settings.howOpen ? ' open' : '') + '" data-a="how-toggle" aria-expanded="' + !!DB.settings.howOpen + '"><span class="t" style="font-size:18px">Exercise instructions and warm-up</span>' + IC.down + '</button>' +
       (DB.settings.howOpen ? '<div class="stack" style="gap:10px;padding:0 12px 12px">' +
         '<div class="cue">' + esc(swappedEx ? 'Same purpose as ' + ex.n + '. Use the usual technique for this exercise.' : ex.cue) + '</div>' +
         demoLink(name) + warmSetsHtml(ex, adv, r, a.wk, u, a.key) + '</div>' : '') + '</div>' +

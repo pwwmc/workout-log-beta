@@ -5,7 +5,7 @@
   /* The plan is stored with the user's data (DB.plan); P is built from it by engine.js. New users start with SAMPLE_PLAN. */
   var P;
   var KEY = 'workoutlog.beta.v1';
-  var VERSION = '0.3.0-beta';
+  var VERSION = '0.3.1-beta';
   /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
   var TERMS_VER = '2026-12-10';
 
@@ -1070,7 +1070,7 @@
 
   /* ---------- first-launch welcome (shown once, before the agreement; existing users who already agreed skip it) ---------- */
   function renderWelcome() {
-    var pt = function (t, d) { return '<div class="stack" style="gap:2px"><div style="font-size:18px;font-weight:700">' + t + '</div><div class="small">' + d + '</div></div>'; };
+    var pt = function (t, d) { return '<div class="stack" style="gap:2px"><div style="font-size:18px;font-weight:700">' + t + '</div><div class="read">' + d + '</div></div>'; };
     return '<div class="scroll" style="gap:16px"><div class="stack" style="gap:6px"><div class="kicker">Pilot version</div><h1 class="h1">CoreFit</h1>' +
       '<div style="font-size:19px;font-weight:600;line-height:1.35">Strength training for lifters over 40 who are coming back and working around old injuries.</div></div>' +
       '<div class="card pad stack" style="gap:14px">' +
@@ -1078,10 +1078,10 @@
       pt('Built around your joints', 'Tell it about a sore shoulder, knee or lower back. Your plan avoids exercises that load them heavily, offers easier swaps, and a pain rule tells you when to stop or swap.') +
       pt('No account. Your data stays on your phone.', 'Nothing is sent anywhere unless you choose to export it.') + '</div>' +
       '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">You’re a pilot tester</div>' +
-      '<div class="small">Thank you for helping. For the next 4 to 6 weeks, please:</div>' +
-      '<div class="small">• Train with the app and log each session.<br>• Fill in a short weekly feedback form (about 2 minutes).<br>• Tell us about anything confusing, and any pain or discomfort.</div></div>' +
+      '<div class="read">Thank you for helping. For the next 4 to 6 weeks, please:</div>' +
+      '<div class="read">• Train with the app and log each session.<br>• Fill in a short weekly feedback form (about 2 minutes).<br>• Tell us about anything confusing, and any pain or discomfort.</div></div>' +
       '<button class="btn primary" data-a="welcome-ok">Get started</button>' +
-      '<div class="small" style="text-align:center">Next: a short agreement, then about 3 minutes of setup questions.</div></div>';
+      '<div class="read" style="text-align:center">Next: a short agreement, then about 3 minutes of setup questions.</div></div>';
   }
 
   /* ---------- first-launch agreement (clickwrap): stored with date and terms version, included in the backup ---------- */
@@ -1089,12 +1089,12 @@
     var ok = !!UI.agreeTick;
     var h = '<div class="scroll" style="gap:16px"><div class="stack" style="gap:4px"><div class="kicker">Workout Log Beta</div><h1 class="h1">Before you start</h1></div>';
     h += '<div class="card pad stack" style="gap:10px">' +
-      '<div class="small"><b>This is a test version.</b> It is shared with a small group of testers to find problems before a wider release. Features may change, and you should export your data regularly.</div>' +
-      '<div class="small"><b>Not medical advice.</b> This app gives general fitness guidance only. It does not diagnose, treat or replace advice from a doctor, physical therapist or other qualified professional.</div>' +
-      '<div class="small"><b>Check with a doctor first.</b> Talk to your doctor before starting any exercise program, especially if you have a heart condition, high blood pressure, chest pain, dizziness, a bone or joint problem, are pregnant, or take medication. Stop exercising and get medical help if you feel chest pain, faintness or severe pain.</div>' +
-      '<div class="small"><b>Your risk.</b> Exercise carries a risk of injury. You choose the weights and effort you use and take part at your own risk.</div>' +
-      '<div class="small"><b>Your data.</b> Everything you enter stays on this phone. Nothing is sent anywhere unless you choose to export or share it.</div>' +
-      '<div class="small">You must be 18 or older to use this app.</div></div>';
+      '<div class="read"><b>This is a test version.</b> It is shared with a small group of testers to find problems before a wider release. Features may change, and you should export your data regularly.</div>' +
+      '<div class="read"><b>Not medical advice.</b> This app gives general fitness guidance only. It does not diagnose, treat or replace advice from a doctor, physical therapist or other qualified professional.</div>' +
+      '<div class="read"><b>Check with a doctor first.</b> Talk to your doctor before starting any exercise program, especially if you have a heart condition, high blood pressure, chest pain, dizziness, a bone or joint problem, are pregnant, or take medication. Stop exercising and get medical help if you feel chest pain, faintness or severe pain.</div>' +
+      '<div class="read"><b>Your risk.</b> Exercise carries a risk of injury. You choose the weights and effort you use and take part at your own risk.</div>' +
+      '<div class="read"><b>Your data.</b> Everything you enter stays on this phone. Nothing is sent anywhere unless you choose to export or share it.</div>' +
+      '<div class="read">You must be 18 or older to use this app.</div></div>';
     h += '<button class="btn" style="text-align:left;justify-content:flex-start;gap:12px;display:flex;align-items:center" data-a="agree-tick" aria-pressed="' + ok + '">' +
       '<span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:6px;border:2px solid var(--blue);display:inline-flex;align-items:center;justify-content:center;background:' + (ok ? 'var(--blue)' : 'transparent') + ';color:#fff;font-weight:700">' + (ok ? '✓' : '') + '</span>' +
       '<span>I am 18 or older, I have read the above, and I agree to use this app at my own risk and to check with my doctor before starting.</span></button>';
@@ -1168,14 +1168,14 @@
   }
   function obOption(act, v, on, title, sub) {
     return '<button class="option' + (on ? ' on' : '') + '" data-a="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + on + '">' +
-      '<div>' + (on ? '✓ ' : '') + esc(title) + '</div>' + (sub ? '<div class="small" style="font-weight:500;margin-top:2px">' + esc(sub) + '</div>' : '') + '</button>';
+      '<div>' + (on ? '✓ ' : '') + esc(title) + '</div>' + (sub ? '<div class="small" style="font-size:16px;font-weight:500;margin-top:2px">' + esc(sub) + '</div>' : '') + '</button>';
   }
   function obYesNo(i, v) {
     return '<div class="seg" role="group"><button class="' + (v === true ? 'on' : '') + '" data-a="ob-parq" data-v="' + i + ':y" aria-pressed="' + (v === true) + '">Yes</button>' +
       '<button class="' + (v === false ? 'on' : '') + '" data-a="ob-parq" data-v="' + i + ':n" aria-pressed="' + (v === false) + '">No</button></div>';
   }
   function obStop(title, body) {
-    return '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">' + esc(title) + '</div><div class="small">' + body + '</div></div>' +
+    return '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">' + esc(title) + '</div><div class="read">' + body + '</div></div>' +
       '<button class="btn" data-a="ob-back">Go back and change my answer</button>';
   }
   function renderOnboard() {
@@ -1186,7 +1186,7 @@
       (pos > 0 ? '<div class="small" style="white-space:nowrap">Step ' + pos + ' of ' + shown.length + '</div>' : '') + '</div>';
     if (st === 'intro') {
       title = 'Set up your plan';
-      h = '<div class="small">About 18 quick questions, around 3 minutes. They cover your health, your goals, your equipment and your time, so your plan fits you.</div>' +
+      h = '<div class="read">About 18 quick questions, around 3 minutes. They cover your health, your goals, your equipment and your time, so your plan fits you.</div>' +
         '<div class="note info">Your answers stay on this phone. Health answers are never included in anything you share or export for the test.</div>';
       next = 'Start';
     } else if (st === 'age') {
@@ -1195,25 +1195,25 @@
       if (o.age === 'u18') { h += obStop('This app is for adults', 'This test version is only for people aged 18 and over. Please don’t use it to plan your training.'); next = null; }
     } else if (st === 'preg') {
       title = 'Are you pregnant?';
-      h = '<div class="small">Pregnancy changes which exercises are safe, and this test version can’t plan for it.</div>' +
+      h = '<div class="read">Pregnancy changes which exercises are safe, and this test version can’t plan for it.</div>' +
         obOption('ob-set', 'preg:n', o.preg === false, 'No') + obOption('ob-set', 'preg:y', o.preg === true, 'Yes, or I might be');
       if (o.preg === true) { h += obStop('Please talk to your doctor or midwife', 'This test version can’t make a plan during pregnancy. Your doctor or midwife can tell you what exercise is right for you.'); next = null; }
     } else if (st === 'parq') {
       title = 'Health check';
-      h = '<div class="small">These are the 7 general health questions from the PAR-Q+. Please read each one and answer YES or NO honestly.</div>' +
+      h = '<div class="read">These are the 7 general health questions from the PAR-Q+. Please read each one and answer YES or NO honestly.</div>' +
         PARQ.map(function (p, i) {
-          return '<div class="card pad stack" style="gap:8px"><div style="font-size:17px;font-weight:600">' + (i + 1) + '. ' + esc(p.q) + '</div>' +
-            (p.n ? '<div class="small">' + esc(p.n) + '</div>' : '') + obYesNo(i, o.parq[i]) + '</div>';
+          return '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:600;line-height:1.4">' + (i + 1) + '. ' + esc(p.q) + '</div>' +
+            (p.n ? '<div class="read">' + esc(p.n) + '</div>' : '') + obYesNo(i, o.parq[i]) + '</div>';
         }).join('') +
         '<div class="small">PAR-Q+ questions copyright © 2022 PAR-Q+ Collaboration. The full form is at eparmedx.com.</div>';
     } else if (st === 'clear') {
       title = 'Check with your doctor first';
       h = '<div class="note warn">You answered YES to at least one health question.</div>' +
-        '<div class="small">Before you start, talk to your doctor or a qualified exercise professional and show them your answers. You can also complete the full PAR-Q+ (pages 2 to 4) at <a href="https://eparmedx.com" target="_blank" rel="noopener">eparmedx.com</a>.</div>' +
-        '<div class="small">Continue only once you have been cleared to exercise.</div>' +
+        '<div class="read">Before you start, talk to your doctor or a qualified exercise professional and show them your answers. You can also complete the full PAR-Q+ (pages 2 to 4) at <a href="https://eparmedx.com" target="_blank" rel="noopener">eparmedx.com</a>.</div>' +
+        '<div class="read">Continue only once you have been cleared to exercise.</div>' +
         obOption('ob-set', 'clear:y', o.clear === true, 'I have been cleared to exercise', 'By my doctor or a qualified exercise professional.') +
         obOption('ob-set', 'clear:n', o.clear === false, 'Not yet');
-      if (o.clear === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="small">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor.</div></div>'; next = null; }
+      if (o.clear === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="read">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor.</div></div>'; next = null; }
     } else if (st === 'goal') {
       title = 'What is your main goal?';
       h = OB_OPT.goal.map(function (a) { return obOption('ob-set', 'goal:' + a[0], o.goal === a[0], a[1], a[2]); }).join('');
@@ -1222,23 +1222,23 @@
       h = OB_OPT.exp.map(function (a) { return obOption('ob-set', 'exp:' + a[0], o.exp === a[0], a[1], a[2]); }).join('');
     } else if (st === 'recent') {
       title = 'Have you trained regularly in the last 3 months?';
-      h = '<div class="small">Regularly means strength training at least twice a week in most weeks. This sets your starting weights, so be honest: it’s easy to overestimate what you can lift after time off.</div>' +
+      h = '<div class="read">Regularly means strength training at least twice a week in most weeks. This sets your starting weights, so be honest: it’s easy to overestimate what you can lift after time off.</div>' +
         obOption('ob-set', 'recent:y', o.recent === true, 'Yes') + obOption('ob-set', 'recent:n', o.recent === false, 'No');
     } else if (st === 'equip') {
       title = 'Where will you train most of the time?';
       h = OB_OPT.equip.map(function (a) { return obOption('ob-set', 'equip:' + a[0], o.equip === a[0], a[1], a[2]); }).join('') +
-        '<div class="small">If you train in more than one place, pick the one with less equipment. You can change this later in Settings.</div>';
+        '<div class="read">If you train in more than one place, pick the one with less equipment. You can change this later in Settings.</div>';
     } else if (st === 'days') {
       title = 'How many days a week can you train?';
       h = OB_OPT.days.map(function (a) { return obOption('ob-set', 'days:' + a[0], o.days === a[0], a[1]); }).join('') +
-        '<div class="small">Pick what you can keep up most weeks, not your best week.</div>';
+        '<div class="read">Pick what you can keep up most weeks, not your best week.</div>';
     } else if (st === 'len') {
       title = 'How long can each workout be?';
       h = OB_OPT.len.map(function (a) { return obOption('ob-set', 'len:' + a[0], o.len === a[0], a[1]); }).join('') +
-        '<div class="small">Includes warm-up. Cardio days are separate.</div>';
+        '<div class="read">Includes warm-up. Cardio days are separate.</div>';
     } else if (st === 'inj') {
       title = 'Do any of these joints limit you now?';
-      h = '<div class="small">Pick all that apply. Your plan will avoid exercises that load them heavily and offer easier swaps. If something hurts during a set, the app’s pain rule tells you when to stop or swap.</div>' +
+      h = '<div class="read">Pick all that apply. Your plan will avoid exercises that load them heavily and offer easier swaps. If something hurts during a set, the app’s pain rule tells you when to stop or swap.</div>' +
         OB_OPT.inj.map(function (a) {
           var on = o.inj.indexOf(a[0]) >= 0, out = obOption('ob-inj', a[0], on, a[1]);
           if (on) out += '<div class="card pad stack" style="gap:6px;margin-top:-4px"><div class="label">How bad is it?</div>' +
@@ -1247,33 +1247,33 @@
         }).join('') +
         obOption('ob-inj', 'none', o.injDone && !o.inj.length, 'None of these') +
         (o.inj.indexOf('other') >= 0 ? '<div class="card pad stack" style="gap:8px"><div style="font-size:18px;font-weight:700">How “Other area” works</div>' +
-          '<div class="small">The app can’t tell which exercises affect that area, so it won’t swap anything for you automatically. Instead:</div>' +
-          '<div class="small">• Your plan starts with lighter weights and builds up more slowly.<br>' +
+          '<div class="read">The app can’t tell which exercises affect that area, so it won’t swap anything for you automatically. Instead:</div>' +
+          '<div class="read">• Your plan starts with lighter weights and builds up more slowly.<br>' +
           '• Every exercise has a Swap button with easier alternatives. If one bothers that area, swap it.<br>' +
           '• Rate any pain during a set from 0 to 10. At 4 or more, the app stops adding weight to that exercise. Stop the exercise if pain gets worse.<br>' +
           '• Check with your doctor or physical therapist before you start.</div></div>' :
-          '<div class="small">Another injury or condition? Choose Other area, and check with your doctor or physical therapist before you start.</div>');
+          '<div class="read">Another injury or condition? Choose Other area, and check with your doctor or physical therapist before you start.</div>');
     } else if (st === 'injclear') {
       title = 'Check with your doctor first';
       h = '<div class="note warn">You told us about a recent injury.</div>' +
-        '<div class="small">Before you start, talk to your doctor or physical therapist about which exercises are safe for you right now.</div>' +
-        '<div class="small">Continue only once you have been cleared to exercise.</div>' +
+        '<div class="read">Before you start, talk to your doctor or physical therapist about which exercises are safe for you right now.</div>' +
+        '<div class="read">Continue only once you have been cleared to exercise.</div>' +
         obOption('ob-set', 'clearInj:y', o.clearInj === true, 'I have been cleared to exercise', 'By my doctor or physical therapist.') +
         obOption('ob-set', 'clearInj:n', o.clearInj === false, 'Not yet');
-      if (o.clearInj === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="small">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor or physical therapist.</div></div>'; next = null; }
+      if (o.clearInj === false) { h += '<div class="card pad stack" style="gap:10px"><div style="font-size:19px;font-weight:700">Come back once you’re cleared</div><div class="read">Your answers so far are saved on this phone. Open the app again after you’ve talked to your doctor or physical therapist.</div></div>'; next = null; }
     } else if (st === 'bw') {
       title = 'What do you weigh?';
-      h = '<div class="small">Used only to set your daily protein target. A rough number is fine.</div>' +
+      h = '<div class="read">Used only to set your daily protein target. A rough number is fine.</div>' +
         '<div class="seg"><button class="' + (o.unit === 'lb' ? 'on' : '') + '" data-a="ob-set" data-v="unit:lb">lb</button><button class="' + (o.unit === 'kg' ? 'on' : '') + '" data-a="ob-set" data-v="unit:kg">kg</button></div>' +
         '<label class="label" for="obbw">Body weight (' + o.unit + ')</label><input id="obbw" class="field" type="text" inputmode="decimal" data-f="ob-bw" value="' + esc(o.bw || '') + '" placeholder="' + (o.unit === 'kg' ? 'e.g. 80' : 'e.g. 180') + '">' +
         (o.bwErr ? '<div class="note warn">' + esc(o.bwErr) + '</div>' : '');
     } else if (st === 'start') {
       title = 'When do you want to start?';
-      h = '<div class="small">Each training week starts on a Sunday.</div>' +
+      h = '<div class="read">Each training week starts on a Sunday.</div>' +
         obSundays().map(function (d, i) { return obOption('ob-set', 'start:' + d, o.start === d, fmtDay(d), i === 0 ? 'This coming Sunday' : (i === 1 ? 'The Sunday after' : 'In two weeks')); }).join('');
     } else {
       title = 'Check your answers';
-      var row = function (k, v, s) { return '<div class="row" style="justify-content:space-between;gap:12px"><div class="small">' + k + '</div><button class="btn link" data-a="ob-go" data-v="' + s + '">' + esc(v) + '</button></div>'; };
+      var row = function (k, v, s) { return '<div class="row" style="justify-content:space-between;gap:12px"><div class="read">' + k + '</div><button class="btn link" data-a="ob-go" data-v="' + s + '">' + esc(v) + '</button></div>'; };
       h = '<div class="card pad stack" style="gap:2px">' +
         row('Age', obLabel(OB_OPT.age, o.age), 'age') +
         row('Health check', obNeedsClear(o) ? 'Cleared by a professional' : 'All NO', 'parq') +
@@ -1286,7 +1286,7 @@
         row('Joints to protect', o.inj.length ? o.inj.map(function (x) { return (x === 'other' ? 'Other area' : obLabel(OB_OPT.inj, x)) + ' (' + obLabel(OB_SEV, o.sev[x]).toLowerCase() + ')'; }).join(', ') : 'None', 'inj') +
         row('Body weight', o.bw + ' ' + o.unit, 'bw') +
         row('Start', fmtDay(o.start), 'start') + '</div>' +
-        '<div class="small">Tap an answer to change it.</div>' +
+        '<div class="read">Tap an answer to change it.</div>' +
         '<div class="note info">The plan builder is still being made. Until it’s ready, you’ll follow the 4-day sample plan, and your answers will be used to build your own plan when it arrives.</div>';
       next = o.retake ? 'Save my answers' : 'Finish';
     }

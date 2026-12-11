@@ -5,14 +5,14 @@
   /* The plan is stored with the user's data (DB.plan); P is built from it by engine.js. New users start with SAMPLE_PLAN. */
   var P;
   var KEY = 'workoutlog.beta.v1';
-  var VERSION = '0.3.1-beta';
+  var VERSION = '0.3.2-beta';
   /* Terms version: bump when the first-launch agreement text changes, so every user agrees again. */
   var TERMS_VER = '2026-12-10';
 
   /* ---------- storage ---------- */
   function fresh() {
     var d0 = new Date(); d0.setDate(d0.getDate() + (7 - d0.getDay()) % 7);
-    return { v: 1, obStats: { starts: 0, finishes: 0, furthest: null }, welcome: null, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), baseHR: null, keepAwake: true, sound: true, lastExport: null },
+    return { v: 1, obStats: { starts: 0, finishes: 0, furthest: null }, welcome: null, agree: null, profile: null, ob: null, plan: JSON.parse(JSON.stringify(SAMPLE_PLAN)), settings: { start: iso(d0), howOpen: false, baseHR: null, keepAwake: true, sound: true, lastExport: null },
       pos: { wk: 1, done: [] }, lighten: null, breakAck: null, sessions: [], sets: [], checks: [], body: [], cardio: [], nutrition: [], swaps: {}, active: null };
   }
   /* Fill in any fields a newer version added, so older saved data and older backups load cleanly. */
@@ -563,10 +563,12 @@
       '<div class="sub">Rest ' + esc(ex.restTxt) + '</div>' +
       (ex.care || ex.pt ? '<div class="row" style="flex-wrap:wrap;gap:6px">' + (ex.care ? '<span class="tag care">SHOULDER CARE · pain rule applies</span>' : '') + (ex.pt ? '<span class="tag pt">CHECK WITH PT before doing this</span>' : '') + '</div>' : '') +
       (swappedEx ? '<div class="small">Swapped in for ' + esc(ex.n) + ' in ' + esc(sess.name) + ' only. Logged under its own name.</div>' : '') +
-      '<div class="cue">' + esc(swappedEx ? 'Same purpose as ' + ex.n + '. Use the usual technique for this exercise.' : ex.cue) + '</div>' +
-      demoLink(name) +
       (r.note ? '<div class="note info">' + esc(r.note) + '</div>' : '') +
-      warmSetsHtml(ex, adv, r, a.wk, u, a.key) +
+      /* how-to and warm-up fold away; the choice is remembered across exercises and sessions */
+      '<div class="card"><button class="acc' + (DB.settings.howOpen ? ' open' : '') + '" data-a="how-toggle" aria-expanded="' + !!DB.settings.howOpen + '"><span class="t" style="font-size:18px">How to do it and warm-up</span>' + IC.down + '</button>' +
+      (DB.settings.howOpen ? '<div class="stack" style="gap:10px;padding:0 12px 12px">' +
+        '<div class="cue">' + esc(swappedEx ? 'Same purpose as ' + ex.n + '. Use the usual technique for this exercise.' : ex.cue) + '</div>' +
+        demoLink(name) + warmSetsHtml(ex, adv, r, a.wk, u, a.key) + '</div>' : '') + '</div>' +
       (adv.kind !== 'first' || !sets.length ? '<div class="small"><b>Suggestion:</b> ' + esc(ex.unit === 'bw' ? 'Reps as prescribed.' : num(adv.w) + ' ' + (ex.invert ? 'lb assistance' : u) + '. ' + adv.why) + '</div>' : '') +
       '<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost" data-a="swap-toggle">' + (UI.swapOpen ? 'Close swap list' : 'Swap exercise') + '</button><button class="btn ghost" data-a="hist" data-v="' + esc(name) + '">History</button></div>';
     if (UI.swapOpen) {
@@ -1460,6 +1462,7 @@
     var v = Math.round(((+obj[k] || 0) + d * st) * 100) / 100; if (min != null) v = Math.max(min, v); if (max != null) v = Math.min(max, v); obj[k] = v; }
   var ACT = {
     'welcome-ok': function () { DB.welcome = new Date().toISOString(); save(); },
+    'how-toggle': function () { DB.settings.howOpen = !DB.settings.howOpen; save(); },
     'agree-tick': function () { UI.agreeTick = !UI.agreeTick; },
     'ob-next': function () {
       var o = DB.ob, st = OB_STEPS[o.step]; if (!obOk(o, st)) return true;

@@ -1,5 +1,5 @@
 /* Offline cache. Bump VERSION on every release so phones pick up the update. */
-const VERSION = 'v0.3.1-beta';
+const VERSION = 'v0.3.2-beta';
 /* The original app is on the same github.io origin: only touch caches with this app's prefix. */
 const PREFIX = 'workout-log-beta-';
 const CACHE = PREFIX + VERSION;
